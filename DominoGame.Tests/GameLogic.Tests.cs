@@ -15,7 +15,7 @@ public class GameLogicTests
     {
         List<IDomino> dominoes = new List<IDomino>()
         {
-             new Domino(0, 0),
+            new Domino(0, 0),
             new Domino(1, 2),
             new Domino(2, 3),
             new Domino(3, 4),

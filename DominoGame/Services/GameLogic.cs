@@ -1,5 +1,7 @@
 using DominoGame.Enums;
 using DominoGame.Interfaces;
+using Serilog;
+
 namespace DominoGame.Services;
 
 public class GameLogic
@@ -29,6 +31,7 @@ public class GameLogic
     {
         if (_players.Count < 2 || _players.Count > 8)
         {
+            Log.Warning("Gagal memulai: jumlah pemain {Count} tidak valid (harus 2-8)", _players.Count);
             _gameStatus = GameStatus.NotStarted;
             return;
         }
@@ -44,8 +47,9 @@ public class GameLogic
         DetermineStartingPlayer();
 
         _gameStatus = GameStatus.InProgress;
-
         _consecutiveSkips = 0;
+
+        Log.Information("Game dimulai dengan {Count} pemain. Pembuka: {Player}", _players.Count, GetCurrentPlayer().Name);
 
         TurnChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -71,7 +75,7 @@ public class GameLogic
         {
             return TurnAction.PlayDomino;
         }
-        
+
         PlaceDomino(domino, side, orientation);
         RemoveDominoFromHand(player, domino);
 
@@ -160,7 +164,7 @@ public class GameLogic
         }
 
         List<int> openEndPips = new List<int>();
-        
+
         openEndPips.Add(_board.LeftOpenEnd);
         openEndPips.Add(_board.RightOpenEnd);
 
@@ -311,7 +315,7 @@ public class GameLogic
         {
             int openEnd = _board.LeftOpenEnd;
             int newEnd;
-            
+
             if (domino.RightPips == openEnd)
             {
                 newEnd = domino.LeftPips;
@@ -380,7 +384,7 @@ public class GameLogic
     private void RemoveDominoFromHand(IPlayer player, IDomino domino)
     {
         List<IDomino> hand = _hands[player];
-        
+
         hand.Remove(domino);
     }
 
@@ -469,6 +473,8 @@ public class GameLogic
     {
         _gameStatus = GameStatus.Finished;
         _winner = DetermineWinner();
+
+        Log.Information("Game selesai. Pemenang: {Winner}", _winner?.Name);
 
         GameEnded?.Invoke(this, EventArgs.Empty);
     }

@@ -9,34 +9,43 @@ Log.Logger = new LoggerConfiguration()
     .WriteTo.File("logs/domino.log", rollingInterval: RollingInterval.Day)
     .CreateLogger();
 
-Log.Information("Game Domino dimulai");
-
-List<string> names = ConsoleUi.AskPlayerNames();
-
-List<IPlayer> players = new List<IPlayer>();
-foreach (string name in names)
+try
 {
-    players.Add(new Player(name));
-}
+    Log.Information("Game Domino dimulai");
 
-List<IDomino> dominoes = new List<IDomino>();
-for (int left = 0; left <= 12; left++)
-{
-    for (int right = left; right <= 12; right++)
+    List<string> names = ConsoleUi.AskPlayerNames();
+    List<IPlayer> players = new List<IPlayer>();
+
+    foreach (string name in names)
     {
-        dominoes.Add(new Domino(left, right));
+        players.Add(new Player(name));
     }
+
+    List<IDomino> dominoes = new List<IDomino>();
+    for (int left = 0; left <= 12; left++)
+    {
+        for (int right = left; right <= 12; right++)
+        {
+            dominoes.Add(new Domino(left, right));
+        }
+    }
+
+    List<IDomino> boardInit = new List<IDomino>();
+
+    IDrawPile drawPile = new DrawPile(dominoes);
+    IBoard board = new Board(boardInit);
+    GameLogic game = new GameLogic(players, drawPile, board);
+    ConsoleUi ui = new ConsoleUi(game);
+
+    game.StartGame();
+    ui.Run();
+}
+catch (Exception ex)
+{
+    Log.Fatal(ex, "Game failed to start unexpectedly.");
+}
+finally
+{
+    Log.CloseAndFlush();
 }
 
-List<IDomino> boardInit = new List<IDomino>();
-
-IDrawPile drawPile = new DrawPile(dominoes);
-IBoard board = new Board(boardInit);
-GameLogic game = new GameLogic(players, drawPile, board);
-ConsoleUi ui = new ConsoleUi(game);
-
-game.StartGame();
-ui.Run();
-
-Log.Information("Game Domino selesai");
-Log.CloseAndFlush();
