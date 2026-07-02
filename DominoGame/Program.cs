@@ -2,6 +2,14 @@
 using DominoGame.Interfaces;
 using DominoGame.Services;
 using DominoGame.UI;
+using Serilog;
+
+Log.Logger = new LoggerConfiguration()
+    .WriteTo.Console()
+    .WriteTo.File("logs/domino.log", rollingInterval: RollingInterval.Day)
+    .CreateLogger();
+
+Log.Information("Game Domino dimulai");
 
 List<string> names = ConsoleUi.AskPlayerNames();
 
@@ -29,3 +37,6 @@ ConsoleUi ui = new ConsoleUi(game);
 
 game.StartGame();
 ui.Run();
+
+Log.Information("Game Domino selesai");
+Log.CloseAndFlush();

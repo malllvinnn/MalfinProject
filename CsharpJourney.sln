@@ -1,6 +1,9 @@
 ﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
+# 
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DominoGame", "DominoGame\DominoGame.csproj", "{E8666EEB-173D-4CB4-8496-51E561D3A645}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DominoGame.Tests", "DominoGame.Tests\DominoGame.Tests.csproj", "{8921C79C-3A64-44DC-8F7E-1D8266B2B93B}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -12,5 +15,9 @@ Global
 		{E8666EEB-173D-4CB4-8496-51E561D3A645}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{E8666EEB-173D-4CB4-8496-51E561D3A645}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{E8666EEB-173D-4CB4-8496-51E561D3A645}.Release|Any CPU.Build.0 = Release|Any CPU
+		{8921C79C-3A64-44DC-8F7E-1D8266B2B93B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{8921C79C-3A64-44DC-8F7E-1D8266B2B93B}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{8921C79C-3A64-44DC-8F7E-1D8266B2B93B}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{8921C79C-3A64-44DC-8F7E-1D8266B2B93B}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal
