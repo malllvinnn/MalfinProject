@@ -29,7 +29,7 @@ public class ConsoleUi
     private void PlayOneTurn()
     {
         Console.Clear();
-        
+
         _turnChanged = false;
         IPlayer current = _game.GetCurrentPlayer();
 
@@ -45,6 +45,11 @@ public class ConsoleUi
 
             _game.DrawCard(current);
 
+            if (_game.GetStatus() != GameStatus.InProgress)
+            {
+                return;
+            }
+
             int handCountAfter = _game.GetPlayerHands(current).Count;
             int drawnCount = handCountAfter - handCountBefore;
 
@@ -59,14 +64,20 @@ public class ConsoleUi
 
             PauseBeforeNext();
             ShowTransitionIfPlayerChange();
-            
+
             return;
         }
 
         AnsiConsole.Write(new Rule("[yellow]GAME ACTION[/]").Centered());
         AnsiConsole.MarkupLine("[cyan]Mainkan domino kamu.[/]");
-        
+
         HandlePlayDomino(current);
+
+        if (_game.GetStatus() != GameStatus.InProgress)
+        {
+            return;
+        }
+
         PauseBeforeNext();
         ShowTransitionIfPlayerChange();
     }
@@ -137,7 +148,7 @@ public class ConsoleUi
         var drawPilePanel = CreateDrawPilePanel();
         var playersDrawPileColumn = new Rows(playersPanel, drawPilePanel);
         var columns = new Columns(playersDrawPileColumn, handPanel);
-        
+
         columns.Collapse();
 
         var wrapper = new Panel(columns)
@@ -154,7 +165,7 @@ public class ConsoleUi
     private Panel CreatePlayersPanel(IPlayer activePlayer)
     {
         var table = new Table();
-        
+
         table.Border = TableBorder.None;
         table.AddColumn("Player's turn:");
 
@@ -185,13 +196,13 @@ public class ConsoleUi
     private Panel CreateHandPanel(IPlayer player)
     {
         var table = new Table();
-        
+
         table.Border = TableBorder.None;
         table.AddColumn("[yellow]No[/]");
         table.AddColumn("[yellow]Domino[/]");
 
         List<IDomino> hand = _game.GetPlayerHands(player);
-        
+
         for (int i = 0; i < hand.Count; i++)
         {
             string separator = hand[i].IsDouble ? "^" : "|";
@@ -237,10 +248,10 @@ public class ConsoleUi
         {
             Color = Color.Red,
         };
-        
+
         AnsiConsole.Write(figlet);
         AnsiConsole.WriteLine();
-        
+
         int playerCount = AnsiConsole.Prompt(
              new TextPrompt<int>("[green]Jumlah player[/] (2-8):")
             .PromptStyle("cyan")
@@ -286,7 +297,7 @@ public class ConsoleUi
                 })
                 .AddChoices(hand)
         );
-        
+
         separator = domino.IsDouble ? "^" : "|";
         string dominoInfo = $"[[{domino.LeftPips}{separator}{domino.RightPips}]]";
 
@@ -329,7 +340,7 @@ public class ConsoleUi
 
         var table = new Table();
         table.Border = TableBorder.Rounded;
-        
+
         table.AddColumn("[yellow]Pemain[/]");
         table.AddColumn("[yellow]Sisa Pip[/]");
         table.AddColumn("[yellow]Sisa Kartu[/]");
@@ -411,7 +422,7 @@ public class ConsoleUi
         };
 
         panel.Expand = true;
-        
+
         Console.Clear();
         AnsiConsole.Write(panel);
         Console.ReadLine();
