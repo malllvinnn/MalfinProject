@@ -58,7 +58,7 @@ public class ConsoleUi
             }
 
             PauseBeforeNext();
-            ShowTransitionIfPlayerChange(current);
+            ShowTransitionIfPlayerChange();
             
             return;
         }
@@ -68,7 +68,7 @@ public class ConsoleUi
         
         HandlePlayDomino(current);
         PauseBeforeNext();
-        ShowTransitionIfPlayerChange(current);
+        ShowTransitionIfPlayerChange();
     }
 
     public void ShowBoard()
@@ -382,7 +382,7 @@ public class ConsoleUi
         Console.ReadLine();
     }
 
-    private void ShowTransitionIfPlayerChange(IPlayer previous)
+    private void ShowTransitionIfPlayerChange()
     {
         if (_game.GetStatus() != GameStatus.InProgress)
         {
