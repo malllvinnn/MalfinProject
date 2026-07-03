@@ -1,4 +1,5 @@
 using DominoGame.Entities;
+using DominoGame.Enums;
 using DominoGame.Interfaces;
 using DominoGame.Services;
 
@@ -46,6 +47,73 @@ public class GameLogicTests
         _gameLogic = new GameLogic(_players, _drawPile, _board);
     }
 
+    // StartGame()
     [Test]
-    // method yang akan ditest
+    public void StartGame_PlayerCountLessThanTwo_StatusRemainsNotStarted()
+    {
+        // Arrange
+        _players.RemoveAt(1);
+
+        // Act
+        _gameLogic.StartGame();
+
+        // Assert
+        Assert.That(_gameLogic.GetStatus(), Is.EqualTo(GameStatus.NotStarted), $"Game should not start with less than two players: {_players.Count} players provided.");
+    }
+
+    [Test]
+    public void StartGame_PlayerCountIsNine_StatusRemainsNotStarted()
+    {
+        // Arrange
+        for (int i = 0; i < 7; i++)
+        {
+            _players.Add(new Player($"Player {i + 3}"));
+        }
+
+        // Act
+        _gameLogic.StartGame();
+
+        // Assert
+        Assert.That(_gameLogic.GetStatus(), Is.EqualTo(GameStatus.NotStarted), $"Game should not start with nine players: {_players.Count} players provided.");
+    }
+
+    [Test]
+    public void StartGame_ValidPlayerCount_StatusChangesToInProgress()
+    {
+        // Act
+        _gameLogic.StartGame();
+
+        // Assert
+        Assert.That(_gameLogic.GetStatus(), Is.EqualTo(GameStatus.InProgress), "Game should start with valid player count.");
+    }
+
+    [Test]
+    public void StartGame_ValidPlayerCount_ShufflesDrawPileOrder()
+    {
+        // Arrange
+        List<IDomino> originalOrder = new List<IDomino>(_drawPile.Dominoes);
+
+        // Act
+        _gameLogic.StartGame();
+
+        // Assert
+        Assert.That(_drawPile.Dominoes, Is.Not.EqualTo(originalOrder), "Draw Pile has been shuffled. Not Equal to the original order.");
+    }
+
+    [Test]
+    public void StartGame_ValidPlayerCount_DealsSevenDominoesToEachPlayer()
+    {
+        // Act
+        _gameLogic.StartGame();
+
+        // Assert
+        foreach (var player in _players)
+        {
+            var hand = _gameLogic.GetPlayerHands(player);
+            Assert.That(hand.Count, Is.EqualTo(7), $"Player {player.Name} should have 7 dominoes in hand.");
+        }
+    }
+
+
+
 }
