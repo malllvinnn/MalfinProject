@@ -1,5 +1,6 @@
 using DominoGame.Enums;
 using DominoGame.Interfaces;
+using DominoGame.Services;
 using Spectre.Console;
 
 namespace DominoGame.UI;
@@ -7,7 +8,7 @@ namespace DominoGame.UI;
 public class ConsoleUi
 {
     private GameLogic _game;
-    private bool _turnChanged = false;
+    private bool _turnChanged;
 
     public ConsoleUi(GameLogic game)
     {
@@ -17,7 +18,6 @@ public class ConsoleUi
         _game.GameEnded += OnGameEnded;
     }
 
-    // loop run utama
     public void Run()
     {
         while (_game.GetStatus() == GameStatus.InProgress)
@@ -26,19 +26,16 @@ public class ConsoleUi
         }
     }
 
-    // satu giliran
     private void PlayOneTurn()
     {
         Console.Clear();
-        // reset flag event di setiap awal giliran
-        _turnChanged = false;
 
+        _turnChanged = false;
         IPlayer current = _game.GetCurrentPlayer();
 
         ShowBoard();
         ShowInfoPanel(current);
 
-        // tidak bisa main → narik otomatis
         if (!_game.CanPlayerPlay(current))
         {
             int handCountBefore = _game.GetPlayerHands(current).Count;
@@ -48,8 +45,12 @@ public class ConsoleUi
 
             _game.DrawCard(current);
 
+            if (_game.GetStatus() != GameStatus.InProgress)
+            {
+                return;
+            }
+
             int handCountAfter = _game.GetPlayerHands(current).Count;
-            // jumlah kartu yang ditarik = after - before
             int drawnCount = handCountAfter - handCountBefore;
 
             if (_game.CanPlayerPlay(current))
@@ -62,21 +63,25 @@ public class ConsoleUi
             }
 
             PauseBeforeNext();
-            // layar privasi kalau giliran pindah
-            ShowTransitionIfPlayerChange(current);
+            ShowTransitionIfPlayerChange();
+
             return;
         }
 
-        // bisa main -> langsung pilih domino
         AnsiConsole.Write(new Rule("[yellow]GAME ACTION[/]").Centered());
         AnsiConsole.MarkupLine("[cyan]Mainkan domino kamu.[/]");
+
         HandlePlayDomino(current);
 
+        if (_game.GetStatus() != GameStatus.InProgress)
+        {
+            return;
+        }
+
         PauseBeforeNext();
-        ShowTransitionIfPlayerChange(current);
+        ShowTransitionIfPlayerChange();
     }
 
-    // SHOW BOARD
     public void ShowBoard()
     {
         string boardContent = CreateBoardContent();
@@ -106,7 +111,6 @@ public class ConsoleUi
             return boardText;
         }
 
-        // susun kartu
         int connectingPip = board.LeftOpenEnd;
         string cards = "";
 
@@ -131,25 +135,20 @@ public class ConsoleUi
             cards += $"[[{leftShow}{separator}{rightShow}]]";
         }
 
-        // untuk menggabungkan kartu + info ujung di bawahnya
         boardText = $"[white]{cards}[/]\n\n" +
                  $"Left Open: [cyan]{board.LeftOpenEnd}[/]  |  Right Open: [cyan]{board.RightOpenEnd}[/]";
 
         return boardText;
     }
 
-    // SHOW GAME INFO
     public void ShowInfoPanel(IPlayer activePlayer)
     {
-        // create dua panel kanan kiri
         var playersPanel = CreatePlayersPanel(activePlayer);
         var handPanel = CreateHandPanel(activePlayer);
         var drawPilePanel = CreateDrawPilePanel();
-
         var playersDrawPileColumn = new Rows(playersPanel, drawPilePanel);
-
-        // taruh bersebelahan
         var columns = new Columns(playersDrawPileColumn, handPanel);
+
         columns.Collapse();
 
         var wrapper = new Panel(columns)
@@ -163,10 +162,10 @@ public class ConsoleUi
         AnsiConsole.Write(wrapper);
     }
 
-    // panel kiri list semua pemain
     private Panel CreatePlayersPanel(IPlayer activePlayer)
     {
         var table = new Table();
+
         table.Border = TableBorder.None;
         table.AddColumn("Player's turn:");
 
@@ -194,21 +193,21 @@ public class ConsoleUi
         return panel;
     }
 
-    // panel kanan list card pile pemain aktif
     private Panel CreateHandPanel(IPlayer player)
     {
         var table = new Table();
+
         table.Border = TableBorder.None;
         table.AddColumn("[yellow]No[/]");
         table.AddColumn("[yellow]Domino[/]");
 
         List<IDomino> hand = _game.GetPlayerHands(player);
+
         for (int i = 0; i < hand.Count; i++)
         {
             string separator = hand[i].IsDouble ? "^" : "|";
             string dominoText = $"[[{hand[i].LeftPips}{separator}{hand[i].RightPips}]]";
 
-            // tandai double dengan warna
             if (hand[i].IsDouble)
             {
                 table.AddRow($"[cyan]{i + 1}[/]", $"[magenta]{dominoText}[/]");
@@ -231,7 +230,6 @@ public class ConsoleUi
     private Panel CreateDrawPilePanel()
     {
         int pileCount = _game.GetDrawPileCount();
-
         var content = new Markup($"[cyan]{pileCount}[/] dominoes");
 
         Panel panel = new Panel(content)
@@ -244,18 +242,16 @@ public class ConsoleUi
         return panel;
     }
 
-    // input player
     public static List<string> AskPlayerNames()
     {
-        // title game domino
         var figlet = new FigletText("DOMINO GAME")
         {
             Color = Color.Red,
         };
+
         AnsiConsole.Write(figlet);
         AnsiConsole.WriteLine();
-        
-        // minta jumlah player dengan validasi input
+
         int playerCount = AnsiConsole.Prompt(
              new TextPrompt<int>("[green]Jumlah player[/] (2-8):")
             .PromptStyle("cyan")
@@ -270,7 +266,6 @@ public class ConsoleUi
             })
         );
 
-        // minta nama player
         List<string> names = new List<string>();
 
         for (int i = 0; i < playerCount; i++)
@@ -281,20 +276,17 @@ public class ConsoleUi
                 .AllowEmpty()
             );
 
-            // jika kosong, kasih nama default
             names.Add(string.IsNullOrWhiteSpace(name) ? $"Anonymous {i + 1}" : name);
         }
 
         return names;
     }
 
-    // main domino (minta nomor + sisi, panggil PlayTurn)
     private void HandlePlayDomino(IPlayer player)
     {
         List<IDomino> hand = _game.GetPlayerHands(player);
         string separator;
 
-        // pilih nomor domino
         IDomino domino = AnsiConsole.Prompt(
             new SelectionPrompt<IDomino>()
                 .Title("[cyan]Pilih domino:[/]")
@@ -305,11 +297,10 @@ public class ConsoleUi
                 })
                 .AddChoices(hand)
         );
-        
+
         separator = domino.IsDouble ? "^" : "|";
         string dominoInfo = $"[[{domino.LeftPips}{separator}{domino.RightPips}]]";
 
-        // pilih side
         PlacementSide placementSide = AnsiConsole.Prompt(
             new SelectionPrompt<PlacementSide>()
                 .Title($"Domino terpilih: [yellow]{dominoInfo}[/]\n[cyan]Taruh di sisi:[/]")
@@ -317,7 +308,6 @@ public class ConsoleUi
                 .AddChoices(PlacementSide.Left, PlacementSide.Right)
         );
 
-        // validasi placement
         if (!_game.CanPlaceDomino(domino, placementSide))
         {
             AnsiConsole.MarkupLine("[red]Domino tidak cocok dengan side. Coba lagi.[/]");
@@ -327,7 +317,6 @@ public class ConsoleUi
         _game.PlayTurn(player, domino, placementSide, PlacementOrientation.Horizontal);
     }
 
-    // hasil akhir
     private void ShowGameOver()
     {
         IPlayer? winner = _game.GetWinner();
@@ -349,9 +338,9 @@ public class ConsoleUi
             winnerMessage = $"Game blocked! [green bold]{winner.Name}[/] menang dengan pip paling sedikit.";
         }
 
-        // table sisa pip tiap pemain
         var table = new Table();
         table.Border = TableBorder.Rounded;
+
         table.AddColumn("[yellow]Pemain[/]");
         table.AddColumn("[yellow]Sisa Pip[/]");
         table.AddColumn("[yellow]Sisa Kartu[/]");
@@ -361,7 +350,6 @@ public class ConsoleUi
             int pips = _game.GetRemainingPips(player);
             int cards = _game.GetPlayerHands(player).Count;
 
-            // penandaan pemenang
             if (player == winner)
             {
                 table.AddRow(
@@ -405,15 +393,13 @@ public class ConsoleUi
         Console.ReadLine();
     }
 
-    private void ShowTransitionIfPlayerChange(IPlayer previous)
+    private void ShowTransitionIfPlayerChange()
     {
-        // jika game sudah selesai, tidak perlu transisi
         if (_game.GetStatus() != GameStatus.InProgress)
         {
             return;
         }
 
-        // jika pemain sama (misal habis narik lalu bisa main lagi), tidak perlu transisi
         if (!_turnChanged)
         {
             return;
@@ -421,7 +407,6 @@ public class ConsoleUi
 
         IPlayer nextPlayer = _game.GetCurrentPlayer();
 
-        // pemain berbeda -> tampilkan layar bersiap
         var panel = new Panel(
             new Rows(
                 new Markup($"[green bold]Giliran: {Markup.Escape(nextPlayer.Name)}[/]"),
@@ -437,13 +422,12 @@ public class ConsoleUi
         };
 
         panel.Expand = true;
-        
+
         Console.Clear();
         AnsiConsole.Write(panel);
         Console.ReadLine();
     }
 
-    // Event Handler / Delegate
     private void OnTurnChanged(object? sender, EventArgs e)
     {
         _turnChanged = true;
@@ -453,5 +437,4 @@ public class ConsoleUi
     {
         ShowGameOver();
     }
-
 }

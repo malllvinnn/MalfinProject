@@ -1,35 +1,51 @@
-﻿using DominoGame;
-using DominoGame.Entities;
+﻿using DominoGame.Entities;
 using DominoGame.Interfaces;
+using DominoGame.Services;
 using DominoGame.UI;
+using Serilog;
 
-// minta nama players
-List<string> names = ConsoleUi.AskPlayerNames();
+Log.Logger = new LoggerConfiguration()
+    .WriteTo.Console()
+    .WriteTo.File("logs/domino.log", rollingInterval: RollingInterval.Day)
+    .CreateLogger();
 
-// bikin players
-List<IPlayer> players = new List<IPlayer>();
-foreach (string name in names)
+try
 {
-    players.Add(new Player(name));
-}
+    Log.Information("Game Domino dimulai");
 
-// bikin semua domino (91 untuk Double-12)
-List<IDomino> dominoes = new List<IDomino>();
-for (int left = 0; left <= 12; left++)
-{
-    for (int right = left; right <= 12; right++)
+    List<string> names = ConsoleUi.AskPlayerNames();
+    List<IPlayer> players = new List<IPlayer>();
+
+    foreach (string name in names)
     {
-        dominoes.Add(new Domino(left, right));
+        players.Add(new Player(name));
     }
+
+    List<IDomino> dominoes = new List<IDomino>();
+    for (int left = 0; left <= 12; left++)
+    {
+        for (int right = left; right <= 12; right++)
+        {
+            dominoes.Add(new Domino(left, right));
+        }
+    }
+
+    List<IDomino> boardInit = new List<IDomino>();
+
+    IDrawPile drawPile = new DrawPile(dominoes);
+    IBoard board = new Board(boardInit);
+    GameLogic game = new GameLogic(players, drawPile, board);
+    ConsoleUi ui = new ConsoleUi(game);
+
+    game.StartGame();
+    ui.Run();
+}
+catch (Exception ex)
+{
+    Log.Fatal(ex, "Game failed to start unexpectedly.");
+}
+finally
+{
+    Log.CloseAndFlush();
 }
 
-// bikin drawPile dari domino
-DrawPile drawPile = new DrawPile(dominoes);
-
-GameLogic game = new GameLogic(players, drawPile);
-
-game.StartGame();
-
-ConsoleUi ui = new ConsoleUi(game);
-
-ui.Run();
