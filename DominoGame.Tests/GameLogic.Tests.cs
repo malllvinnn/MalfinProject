@@ -410,4 +410,29 @@ public class GameLogicTests
         // Assert
         Assert.That(players, Is.Not.EqualTo(fakePlayers), "GetPlayers should not return players that were not registered at construction.");
     }
+
+    [Test]
+    public void GetRemainingPips_PlayerHasKnownDominoes_ReturnsSumOfAllPips()
+    {
+        // Arrange
+        _gameLogic.StartGame();
+
+        IPlayer player = _gameLogic.GetCurrentPlayer();
+
+        _board.BoardDominoes.Add(new Domino(0, 0));
+        _board.LeftOpenEnd = 99;
+        _board.RightOpenEnd = 99;
+
+        int pipsBeforeDraw = _gameLogic.GetRemainingPips(player);
+
+        _drawPile.Dominoes.Clear();
+        _drawPile.Dominoes.Add(new Domino(4, 6)); // total pip = 10
+
+        // Act
+        _gameLogic.DrawCard(player);
+        int remainingPipsAfter = _gameLogic.GetRemainingPips(player);
+
+        // Assert
+        Assert.That(remainingPipsAfter, Is.EqualTo(pipsBeforeDraw + 10), "Remaining pips should increase by the pip value of the newly drawn domino.");
+    }
 }
