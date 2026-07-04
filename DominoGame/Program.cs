@@ -3,9 +3,14 @@ using DominoGame.Interfaces;
 using DominoGame.Services;
 using DominoGame.UI;
 using Serilog;
+using Serilog.Formatting.Json;
 
 Log.Logger = new LoggerConfiguration()
-    .WriteTo.File("logs/domino.log", rollingInterval: RollingInterval.Day)
+    .WriteTo.File(
+        formatter: new JsonFormatter(renderMessage: true),
+        path: "logs/domino.log",
+        rollingInterval: RollingInterval.Day
+    )
     .CreateLogger();
 
 try
