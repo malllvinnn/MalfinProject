@@ -31,7 +31,10 @@ public class GameLogic
     {
         if (_players.Count < 2 || _players.Count > 8)
         {
-            Log.Warning("Gagal memulai: jumlah pemain {Count} tidak valid (harus 2-8)", _players.Count);
+            Log.Warning(
+                "Gagal memulai: jumlah pemain {Count} tidak valid (harus 2-8)",
+                _players.Count
+            );
             _gameStatus = GameStatus.NotStarted;
             return;
         }
@@ -49,7 +52,11 @@ public class GameLogic
         _gameStatus = GameStatus.InProgress;
         _consecutiveSkips = 0;
 
-        Log.Information("Game dimulai dengan {Count} pemain. Pembuka: {Player}", _players.Count, GetCurrentPlayer().Name);
+        Log.Information(
+            "Game dimulai dengan {Count} pemain. Pembuka: {Player}",
+            _players.Count,
+            GetCurrentPlayer().Name
+        );
 
         TurnChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -73,6 +80,15 @@ public class GameLogic
     {
         if (!ValidatePlacement(domino, side))
         {
+            Log.Warning(
+                "Pemain {Player} mencoba menempatkan domino [{LeftPips}|{RightPips}] di sisi {Side} yang tidak valid. OpenEnd L:{LeftOpenEnd} R:{RightOpenEnd}",
+                player.Name,
+                domino.LeftPips,
+                domino.RightPips,
+                side,
+                _board.LeftOpenEnd,
+                _board.RightOpenEnd
+            );
             return TurnAction.PlayDomino;
         }
 
@@ -80,6 +96,17 @@ public class GameLogic
         RemoveDominoFromHand(player, domino);
 
         _consecutiveSkips = 0;
+
+        Log.Information(
+            "Pemain {Player} memainkan domino [{LeftPips}|{RightPips}] di sisi {Side}. Sisa kartu: {HandCount}. OpenEnd L:{LeftOpenEnd} R:{RightOpenEnd}",
+            player.Name,
+            domino.LeftPips,
+            domino.RightPips,
+            side,
+            _hands[player].Count,
+            _board.LeftOpenEnd,
+            _board.RightOpenEnd
+        );
 
         if (CheckGameOver())
         {
@@ -94,17 +121,48 @@ public class GameLogic
 
     public void DrawCard(IPlayer player)
     {
+        int handCountBefore = _hands[player].Count;
+        int drawPileBefore = _drawPile.Dominoes.Count;
+
+        Log.Information(
+            "Pemain {Player} mulai draw. Kartu di tangan: {HandCountBefore}, draw pile: {DrawPileBefore}",
+            player.Name,
+            handCountBefore,
+            drawPileBefore
+        );
+
         DrawUntilPlayable(player);
+
+        int handCountAfter = _hands[player].Count;
+        int drawnCount = handCountAfter - handCountBefore;
 
         if (HasPlayableDomino(player))
         {
+            Log.Information(
+                "Pemain {Player} selesai draw. Menarik {DrawnCount} kartu dan sekarang bisa bermain. Kartu di tangan: {HandCountAfter}",
+                player.Name,
+                drawnCount,
+                handCountAfter
+            );
             return;
         }
+
+        Log.Information(
+            "Pemain {Player} selesai draw. Menarik {DrawnCount} kartu tetapi tetap tidak bisa bermain.",
+            player.Name,
+            drawnCount
+        );
 
         _consecutiveSkips++;
 
         if (IsGameBlocked())
         {
+            Log.Warning(
+                "Game blocked setelah {ConsecutiveSkips} skip beruntun (jumlah pemain: {PlayerCount}). Draw pile tersisa {DrawPileCount}",
+                _consecutiveSkips,
+                _players.Count,
+                _drawPile.Dominoes.Count
+            );
             EndGame();
             return;
         }
@@ -114,7 +172,14 @@ public class GameLogic
 
     public void AdvanceTurn()
     {
+        IPlayer previousPlayer = _players[_currentPlayerIndex];
         _currentPlayerIndex = (_currentPlayerIndex + 1) % _players.Count;
+
+        Log.Debug(
+            "Giliran berpindah dari {PreviousPlayer} ke {CurrentPlayer}",
+            previousPlayer.Name,
+            _players[_currentPlayerIndex].Name
+        );
 
         TurnChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -448,6 +513,11 @@ public class GameLogic
             {
                 _winCondition = WinCondition.EmptyHand;
 
+                Log.Information(
+                    "Pemenang ditentukan berdasarkan EmptyHand: {Winner}",
+                    player.Name
+                );
+
                 return player;
             }
         }
@@ -466,6 +536,12 @@ public class GameLogic
             }
         }
 
+        Log.Information(
+            "Pemenang ditentukan berdasarkan FewestPips: {Winner} dengan {LowestPips} pip.",
+            winner.Name,
+            lowestPips
+        );
+
         return winner;
     }
 
@@ -474,7 +550,10 @@ public class GameLogic
         _gameStatus = GameStatus.Finished;
         _winner = DetermineWinner();
 
-        Log.Information("Game selesai. Pemenang: {Winner}", _winner?.Name);
+        Log.Information(
+            "Game selesai. Pemenang: {Winner}",
+            _winner?.Name
+        );
 
         GameEnded?.Invoke(this, EventArgs.Empty);
     }

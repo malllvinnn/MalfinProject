@@ -188,6 +188,34 @@ public class GameLogicTests
         Assert.That(isValidPlayer, Is.True, "Starting player must be one of the registered players.");
     }
 
+    [Test]
+    public void StartGame_ValidPlayerCount_RaisesTurnChangedOnce()
+    {
+        // Arrange
+        int raisedCount = 0;
+        _gameLogic.TurnChanged += (_, _) => raisedCount++;
+
+        // Act
+        _gameLogic.StartGame();
+
+        // Assert
+        Assert.That(raisedCount, Is.EqualTo(1), "TurnChanged should be raised once when game starts successfully.");
+    }
+
+    [Test]
+    public void AdvanceTurn_WhenCalled_RaisesTurnChangedOnce()
+    {
+        // Arrange
+        int raisedCount = 0;
+        _gameLogic.TurnChanged += (_, _) => raisedCount++;
+
+        // Act
+        _gameLogic.AdvanceTurn();
+
+        // Assert
+        Assert.That(raisedCount, Is.EqualTo(1), "TurnChanged should be raised once when advancing turn.");
+    }
+
     // GetWinner()
     [Test]
     public void GetWinner_BeforeGameEnds_ReturnsNull()
@@ -286,6 +314,231 @@ public class GameLogicTests
         Assert.That(nextPlayer, Is.Not.EqualTo(firstPlayer), "Turn should advance to a different player after a valid play.");
     }
 
+    [Test]
+    public void PlayTurn_EmptyBoard_SetsBothOpenEndsFromPlayedDomino()
+    {
+        // Arrange
+        _gameLogic.StartGame();
+
+        IPlayer player = _gameLogic.GetCurrentPlayer();
+        IDomino domino = new Domino(3, 6);
+        _gameLogic.GetPlayerHands(player).Add(domino);
+
+        _board.BoardDominoes.Clear();
+
+        // Act
+        _gameLogic.PlayTurn(player, domino, PlacementSide.Right, PlacementOrientation.Horizontal);
+
+        // Assert
+        Assert.That(_board.LeftOpenEnd, Is.EqualTo(3), "Left open end should be set from the played domino on an empty board.");
+        Assert.That(_board.RightOpenEnd, Is.EqualTo(6), "Right open end should be set from the played domino on an empty board.");
+    }
+
+    [Test]
+    public void PlayTurn_LeftSide_WhenRightPipsMatchesLeftOpenEnd_UpdatesLeftOpenEndToLeftPips()
+    {
+        // Arrange
+        _gameLogic.StartGame();
+
+        IPlayer player = _gameLogic.GetCurrentPlayer();
+        IDomino domino = new Domino(4, 2);
+        _gameLogic.GetPlayerHands(player).Add(domino);
+
+        IDomino existing = new Domino(2, 5);
+        _board.BoardDominoes.Clear();
+        _board.BoardDominoes.Add(existing);
+        _board.LeftOpenEnd = 2;
+        _board.RightOpenEnd = 5;
+
+        // Act
+        _gameLogic.PlayTurn(player, domino, PlacementSide.Left, PlacementOrientation.Horizontal);
+
+        // Assert
+        Assert.That(_board.LeftOpenEnd, Is.EqualTo(4), "Left open end should become domino.LeftPips when domino.RightPips matches the left open end.");
+        Assert.That(_board.BoardDominoes[0], Is.SameAs(domino), "Domino played to the left should be inserted at the beginning of board list.");
+    }
+
+    [Test]
+    public void PlayTurn_LeftSide_WhenLeftPipsMatchesLeftOpenEnd_UpdatesLeftOpenEndToRightPips()
+    {
+        // Arrange
+        _gameLogic.StartGame();
+
+        IPlayer player = _gameLogic.GetCurrentPlayer();
+        IDomino domino = new Domino(2, 6);
+        _gameLogic.GetPlayerHands(player).Add(domino);
+
+        _board.BoardDominoes.Clear();
+        _board.BoardDominoes.Add(new Domino(2, 5));
+        _board.LeftOpenEnd = 2;
+        _board.RightOpenEnd = 5;
+
+        // Act
+        _gameLogic.PlayTurn(player, domino, PlacementSide.Left, PlacementOrientation.Horizontal);
+
+        // Assert
+        Assert.That(_board.LeftOpenEnd, Is.EqualTo(6), "Left open end should become domino.RightPips when domino.LeftPips matches the left open end.");
+    }
+
+    [Test]
+    public void PlayTurn_RightSide_WhenLeftPipsMatchesRightOpenEnd_UpdatesRightOpenEndToRightPips()
+    {
+        // Arrange
+        _gameLogic.StartGame();
+
+        IPlayer player = _gameLogic.GetCurrentPlayer();
+        IDomino domino = new Domino(5, 1);
+        _gameLogic.GetPlayerHands(player).Add(domino);
+
+        _board.BoardDominoes.Clear();
+        _board.BoardDominoes.Add(new Domino(2, 5));
+        _board.LeftOpenEnd = 2;
+        _board.RightOpenEnd = 5;
+
+        // Act
+        _gameLogic.PlayTurn(player, domino, PlacementSide.Right, PlacementOrientation.Horizontal);
+
+        // Assert
+        Assert.That(_board.RightOpenEnd, Is.EqualTo(1), "Right open end should become domino.RightPips when domino.LeftPips matches the right open end.");
+        Assert.That(_board.BoardDominoes[^1], Is.SameAs(domino), "Domino played to the right should be appended at the end of board list.");
+    }
+
+    [Test]
+    public void PlayTurn_RightSide_WhenRightPipsMatchesRightOpenEnd_UpdatesRightOpenEndToLeftPips()
+    {
+        // Arrange
+        _gameLogic.StartGame();
+
+        IPlayer player = _gameLogic.GetCurrentPlayer();
+        IDomino domino = new Domino(1, 5);
+        _gameLogic.GetPlayerHands(player).Add(domino);
+
+        _board.BoardDominoes.Clear();
+        _board.BoardDominoes.Add(new Domino(2, 5));
+        _board.LeftOpenEnd = 2;
+        _board.RightOpenEnd = 5;
+
+        // Act
+        _gameLogic.PlayTurn(player, domino, PlacementSide.Right, PlacementOrientation.Horizontal);
+
+        // Assert
+        Assert.That(_board.RightOpenEnd, Is.EqualTo(1), "Right open end should become domino.LeftPips when domino.RightPips matches the right open end.");
+    }
+
+    [Test]
+    public void PlayTurn_PlayerPlaysLastDomino_GameEndsAndWinnerIsSet()
+    {
+        // Arrange
+        _gameLogic.StartGame();
+
+        IPlayer player = _gameLogic.GetCurrentPlayer();
+        List<IDomino> hand = _gameLogic.GetPlayerHands(player);
+        hand.Clear();
+
+        IDomino lastDomino = new Domino(2, 5);
+        hand.Add(lastDomino);
+
+        _board.BoardDominoes.Clear();
+        _board.BoardDominoes.Add(new Domino(1, 2));
+        _board.LeftOpenEnd = 1;
+        _board.RightOpenEnd = 2;
+
+        // Act
+        _gameLogic.PlayTurn(player, lastDomino, PlacementSide.Right, PlacementOrientation.Horizontal);
+
+        // Assert
+        Assert.That(_gameLogic.GetStatus(), Is.EqualTo(GameStatus.Finished), "Game should finish when current player plays their last domino.");
+        Assert.That(_gameLogic.GetWinner(), Is.SameAs(player), "Winner should be the player who empties their hand first.");
+        Assert.That(_gameLogic.GetWinConditions(), Is.EqualTo(WinCondition.EmptyHand), "Win condition should be EmptyHand when a player runs out of dominoes.");
+    }
+
+    [Test]
+    public void PlayTurn_PlayerPlaysLastDomino_RaisesGameEndedOnce()
+    {
+        // Arrange
+        _gameLogic.StartGame();
+
+        int raisedCount = 0;
+        _gameLogic.GameEnded += (_, _) => raisedCount++;
+
+        IPlayer player = _gameLogic.GetCurrentPlayer();
+        List<IDomino> hand = _gameLogic.GetPlayerHands(player);
+        hand.Clear();
+
+        IDomino lastDomino = new Domino(2, 5);
+        hand.Add(lastDomino);
+
+        _board.BoardDominoes.Clear();
+        _board.BoardDominoes.Add(new Domino(1, 2));
+        _board.LeftOpenEnd = 1;
+        _board.RightOpenEnd = 2;
+
+        // Act
+        _gameLogic.PlayTurn(player, lastDomino, PlacementSide.Right, PlacementOrientation.Horizontal);
+
+        // Assert
+        Assert.That(raisedCount, Is.EqualTo(1), "GameEnded should be raised once when a player empties their hand.");
+    }
+
+    [Test]
+    public void PlayTurn_PlayerStillHasDominoes_GameDoesNotEnd()
+    {
+        // Arrange
+        _gameLogic.StartGame();
+
+        IPlayer player = _gameLogic.GetCurrentPlayer();
+        List<IDomino> hand = _gameLogic.GetPlayerHands(player);
+        hand.Clear();
+
+        IDomino playedDomino = new Domino(2, 5);
+        IDomino remainingDomino = new Domino(6, 6);
+        hand.Add(playedDomino);
+        hand.Add(remainingDomino);
+
+        _board.BoardDominoes.Clear();
+        _board.BoardDominoes.Add(new Domino(1, 2));
+        _board.LeftOpenEnd = 1;
+        _board.RightOpenEnd = 2;
+
+        // Act
+        _gameLogic.PlayTurn(player, playedDomino, PlacementSide.Right, PlacementOrientation.Horizontal);
+
+        // Assert
+        Assert.That(_gameLogic.GetStatus(), Is.EqualTo(GameStatus.InProgress), "Game should stay in progress when current player still has dominoes left.");
+        Assert.That(_gameLogic.GetWinner(), Is.Null, "Winner should remain null while game is still in progress.");
+        Assert.That(_gameLogic.GetPlayerHands(player).Count, Is.EqualTo(1), "Player should still have one domino after playing one of two dominoes.");
+    }
+
+    [Test]
+    public void PlayTurn_PlayerStillHasDominoes_DoesNotRaiseGameEnded()
+    {
+        // Arrange
+        _gameLogic.StartGame();
+
+        int raisedCount = 0;
+        _gameLogic.GameEnded += (_, _) => raisedCount++;
+
+        IPlayer player = _gameLogic.GetCurrentPlayer();
+        List<IDomino> hand = _gameLogic.GetPlayerHands(player);
+        hand.Clear();
+
+        IDomino playedDomino = new Domino(2, 5);
+        IDomino remainingDomino = new Domino(6, 6);
+        hand.Add(playedDomino);
+        hand.Add(remainingDomino);
+
+        _board.BoardDominoes.Clear();
+        _board.BoardDominoes.Add(new Domino(1, 2));
+        _board.LeftOpenEnd = 1;
+        _board.RightOpenEnd = 2;
+
+        // Act
+        _gameLogic.PlayTurn(player, playedDomino, PlacementSide.Right, PlacementOrientation.Horizontal);
+
+        // Assert
+        Assert.That(raisedCount, Is.EqualTo(0), "GameEnded should not be raised when game has not ended.");
+    }
+
     // DrawPile()
     [Test]
     public void DrawCard_DrawPileHasPlayableDomino_HandCountIncreases()
@@ -350,6 +603,76 @@ public class GameLogicTests
 
         // Assert
         Assert.That(_gameLogic.GetStatus(), Is.EqualTo(GameStatus.Finished), "Game should end when all players are consecutively blocked.");
+    }
+
+    [Test]
+    public void DrawCard_GameBlocked_PlayerWithLowerPipsThanFirstPlayer_BecomesWinner()
+    {
+        // Arrange
+        _gameLogic.StartGame();
+
+        IPlayer firstPlayer = _players[0];
+        IPlayer secondPlayer = _players[1];
+
+        List<IDomino> firstHand = _gameLogic.GetPlayerHands(firstPlayer);
+        List<IDomino> secondHand = _gameLogic.GetPlayerHands(secondPlayer);
+
+        firstHand.Clear();
+        secondHand.Clear();
+
+        // First player has higher pips (12), second player lower pips (2).
+        firstHand.Add(new Domino(6, 6));
+        secondHand.Add(new Domino(1, 1));
+
+        _board.BoardDominoes.Clear();
+        _board.BoardDominoes.Add(new Domino(0, 0));
+        _board.LeftOpenEnd = 99;
+        _board.RightOpenEnd = 99;
+        _drawPile.Dominoes.Clear();
+
+        // Act
+        _gameLogic.DrawCard(_gameLogic.GetCurrentPlayer());
+        _gameLogic.DrawCard(_gameLogic.GetCurrentPlayer());
+
+        // Assert
+        Assert.That(_gameLogic.GetStatus(), Is.EqualTo(GameStatus.Finished), "Game should finish when all players are blocked.");
+        Assert.That(_gameLogic.GetWinConditions(), Is.EqualTo(WinCondition.FewestPips), "Win condition should be FewestPips on blocked game.");
+        Assert.That(_gameLogic.GetWinner(), Is.SameAs(secondPlayer), "Second player should win because they have fewer pips than first player.");
+    }
+
+    [Test]
+    public void DrawCard_GameBlocked_FirstPlayerStillHasFewestPips_RemainsWinner()
+    {
+        // Arrange
+        _gameLogic.StartGame();
+
+        IPlayer firstPlayer = _players[0];
+        IPlayer secondPlayer = _players[1];
+
+        List<IDomino> firstHand = _gameLogic.GetPlayerHands(firstPlayer);
+        List<IDomino> secondHand = _gameLogic.GetPlayerHands(secondPlayer);
+
+        firstHand.Clear();
+        secondHand.Clear();
+
+        // First player has lower pips (2), second player higher pips (12).
+        firstHand.Add(new Domino(1, 1));
+        secondHand.Add(new Domino(6, 6));
+
+        _board.BoardDominoes.Clear();
+        _board.BoardDominoes.Add(new Domino(0, 0));
+        _board.LeftOpenEnd = 99;
+        _board.RightOpenEnd = 99;
+        _drawPile.Dominoes.Clear();
+
+        // Act
+        _gameLogic.DrawCard(_gameLogic.GetCurrentPlayer());
+        _gameLogic.DrawCard(_gameLogic.GetCurrentPlayer());
+
+        // Assert
+        Assert.That(_gameLogic.GetStatus(), Is.EqualTo(GameStatus.Finished), "Game should finish when all players are blocked.");
+        Assert.That(_gameLogic.GetWinConditions(), Is.EqualTo(WinCondition.FewestPips), "Win condition should be FewestPips on blocked game.");
+        Assert.That(_gameLogic.GetWinner(), Is.SameAs(firstPlayer), "First player should remain winner when no other player has fewer pips.");
     }
 
     [Test]
@@ -434,5 +757,154 @@ public class GameLogicTests
 
         // Assert
         Assert.That(remainingPipsAfter, Is.EqualTo(pipsBeforeDraw + 10), "Remaining pips should increase by the pip value of the newly drawn domino.");
+    }
+
+    // CanPlayerPlay()
+    [Test]
+    public void CanPlayerPlay_PlayerHasMatchingDomino_ReturnsTrue()
+    {
+        // Arrange
+        _gameLogic.StartGame();
+
+        IPlayer player = _gameLogic.GetCurrentPlayer();
+        IDomino domino = _gameLogic.GetPlayerHands(player)[0];
+
+        _board.BoardDominoes.Add(new Domino(0, 0));
+        _board.LeftOpenEnd = domino.LeftPips;
+        _board.RightOpenEnd = 99;
+
+        // Act
+        bool canPlay = _gameLogic.CanPlayerPlay(player);
+
+        // Assert
+        Assert.That(canPlay, Is.True, "Player should be able to play when at least one domino matches an open end.");
+    }
+
+    [Test]
+    public void CanPlayerPlay_PlayerHasNoMatchingDomino_ReturnsFalse()
+    {
+        // Arrange
+        _gameLogic.StartGame();
+
+        IPlayer player = _gameLogic.GetCurrentPlayer();
+
+        _board.BoardDominoes.Add(new Domino(0, 0));
+        _board.LeftOpenEnd = 99;
+        _board.RightOpenEnd = 99;
+
+        // Act
+        bool canPlay = _gameLogic.CanPlayerPlay(player);
+
+        // Assert
+        Assert.That(canPlay, Is.False, "Player should not be able to play when no domino matches either open end.");
+    }
+
+    // GetBoard()
+    [Test]
+    public void GetBoard_ReturnsTheSameBoardInstance()
+    {
+        // Act
+        IBoard board = _gameLogic.GetBoard();
+
+        // Assert
+        Assert.That(board, Is.SameAs(_board), "GetBoard should return the board instance passed into GameLogic.");
+    }
+
+    [Test]
+    public void GetBoard_ReturnsDifferentInstanceThanANewBoard()
+    {
+        // Arrange
+        IBoard differentBoard = new Board(new List<IDomino>());
+
+        // Act
+        IBoard board = _gameLogic.GetBoard();
+
+        // Assert
+        Assert.That(board, Is.Not.SameAs(differentBoard), "GetBoard should not return a different board instance.");
+    }
+
+    // GetOpenEndPips()
+    [Test]
+    public void GetOpenEndPips_BoardIsEmpty_ReturnsEmptyList()
+    {
+        // Act
+        List<int> openEndPips = _gameLogic.GetOpenEndPips();
+
+        // Assert
+        Assert.That(openEndPips, Is.Empty, "GetOpenEndPips should return an empty list when the board has no dominoes.");
+    }
+
+    [Test]
+    public void GetOpenEndPips_BoardHasDominoes_ReturnsOpenEnds()
+    {
+        // Arrange
+        _board.BoardDominoes.Add(new Domino(2, 5));
+        _board.LeftOpenEnd = 2;
+        _board.RightOpenEnd = 5;
+
+        // Act
+        List<int> openEndPips = _gameLogic.GetOpenEndPips();
+
+        // Assert
+        Assert.That(openEndPips, Is.EqualTo(new List<int> { 2, 5 }), "GetOpenEndPips should return the board's left and right open ends in order.");
+    }
+
+    // CanPlaceDomino()
+    [Test]
+    public void CanPlaceDomino_DominoMatchesOpenEnd_ReturnsTrue()
+    {
+        // Arrange
+        _board.BoardDominoes.Add(new Domino(2, 5));
+        _board.LeftOpenEnd = 2;
+        _board.RightOpenEnd = 5;
+
+        IDomino domino = new Domino(5, 6);
+
+        // Act
+        bool canPlace = _gameLogic.CanPlaceDomino(domino, PlacementSide.Right);
+
+        // Assert
+        Assert.That(canPlace, Is.True, "CanPlaceDomino should return true when the domino matches the selected open end.");
+    }
+
+    [Test]
+    public void CanPlaceDomino_DominoDoesNotMatchOpenEnd_ReturnsFalse()
+    {
+        // Arrange
+        _board.BoardDominoes.Add(new Domino(2, 5));
+        _board.LeftOpenEnd = 2;
+        _board.RightOpenEnd = 5;
+
+        IDomino domino = new Domino(1, 6);
+
+        // Act
+        bool canPlace = _gameLogic.CanPlaceDomino(domino, PlacementSide.Left);
+
+        // Assert
+        Assert.That(canPlace, Is.False, "CanPlaceDomino should return false when the domino does not match the selected open end.");
+    }
+
+    // GetDrawPileCount()
+    [Test]
+    public void GetDrawPileCount_DrawPileHasDominoes_ReturnsCurrentCount()
+    {
+        // Act
+        int drawPileCount = _gameLogic.GetDrawPileCount();
+
+        // Assert
+        Assert.That(drawPileCount, Is.EqualTo(16), "GetDrawPileCount should return the number of dominoes currently in draw pile.");
+    }
+
+    [Test]
+    public void GetDrawPileCount_DrawPileIsEmpty_ReturnsZero()
+    {
+        // Arrange
+        _drawPile.Dominoes.Clear();
+
+        // Act
+        int drawPileCount = _gameLogic.GetDrawPileCount();
+
+        // Assert
+        Assert.That(drawPileCount, Is.EqualTo(0), "GetDrawPileCount should return zero when draw pile is empty.");
     }
 }
